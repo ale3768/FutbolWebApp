@@ -1,0 +1,159 @@
+﻿Use cWebView.pkg
+Use cWebList.pkg
+Use cWebColumn.pkg
+Use cposicionDataDictionary.dd
+Use cjugadorposicionDataDictionary.dd
+Use cWebButton.pkg
+
+Object oSelectJugadorPosicion is a cWebView
+    Set psCaption to "Editar posiciones del jugador"
+    Set peWebViewStyle to wvsDrilldown
+    Set peViewType to vtSelect
+    Set piColumnCount to 12
+    Set piMaxWidth to 1024
+
+    Object oPosicion_DD is a cposicionDataDictionary
+    End_Object
+
+    Set Main_DD to oPosicion_DD
+    Set Server to oPosicion_DD
+
+    Object oListaTodas is a cWebList
+        Set piColumnSpan to 12
+        Set pbFillHeight to True
+        Set piSortColumn to 0
+
+        Object oColumnaNombre is a cWebColumn
+            Entry_Item posicion.Nombre
+            Set psCaption to "Todas las posiciones"
+            Set piWidth to 250
+        End_Object
+    End_Object
+            Object oListaAsignadas is a cWebList
+        Set piColumnSpan to 12
+        Set pbDataAware to False
+        Set pbFillHeight to False
+        Set piHeight to 200
+
+        Object oColumnaAsignada is a cWebColumn
+            Set psCaption to "Posiciones de este jugador"
+            Set piWidth to 250
+        End_Object
+
+        Procedure OnManualLoadData tWebRow[] ByRef aTheRows String ByRef sCurrentRowID tWebGroupConfig[] ByRef aTheGroups tWebGroupHeader[] ByRef aTheGroupHeaders
+            tWebNavigateData NavigateData
+            Integer iJugador iFila
+
+            Get GetNavigateData of oSelectJugadorPosicion to NavigateData
+            Get NamedValueGet NavigateData.NamedValues "JugadorID" to iJugador
+
+            Move 0 to iFila
+
+            If (iJugador > 0) Begin
+                Clear jugadorposicion
+                Move iJugador to jugadorposicion.JugadorID
+                Find GE jugadorposicion by 2
+
+                While (Found and (jugadorposicion.JugadorID = iJugador))
+                    Relate jugadorposicion
+
+                    Move jugadorposicion.ID to aTheRows[iFila].sRowID
+                    Move posicion.Nombre to aTheRows[iFila].aCells[0].sValue
+
+                    Increment iFila
+                    Find GT jugadorposicion by 2
+                Loop
+            End
+        End_Procedure
+
+        Procedure OnLoad
+            Forward Send OnLoad
+            Send GridRefresh
+        End_Procedure
+
+            End_Object
+            
+                Object oAnadirPosicion is a cWebButton
+        Set psCaption to "Añadir posición"
+        Set piColumnSpan to 6
+
+        Procedure OnClick
+            String sFila
+            RowID riPosicion
+            Boolean bEncontrada
+            Integer iJugador iPosicion
+            tWebNavigateData NavigateData
+
+            Get GetNavigateData of oSelectJugadorPosicion to NavigateData
+            Get NamedValueGet NavigateData.NamedValues "JugadorID" to iJugador
+            WebGet psCurrentRowId of oListaTodas to sFila
+
+            If ((iJugador > 0) and (sFila <> "")) Begin
+                Move (DeserializeRowId(sFila)) to riPosicion
+                Move (FindByRowId(posicion.File_Number, riPosicion)) to bEncontrada
+
+                If (bEncontrada) Begin
+                    Move posicion.ID to iPosicion
+
+                    Clear jugadorposicion
+                    Move iJugador to jugadorposicion.JugadorID
+                    Move iPosicion to jugadorposicion.PosicionID
+                    Find EQ jugadorposicion by 2
+
+                    If (not(Found)) Begin
+                        Lock
+                        Clear jugadorposicion
+                        Move iJugador to jugadorposicion.JugadorID
+                        Move iPosicion to jugadorposicion.PosicionID
+                        SaveRecord jugadorposicion
+                        Unlock
+                    End
+
+                    Send GridRefresh of oListaAsignadas
+                End
+            End
+        End_Procedure
+    End_Object
+
+    Object oEliminarPosicion is a cWebButton
+        Set psCaption to "Eliminar posición"
+        Set piColumnSpan to 6
+
+        Procedure OnClick
+            String sFila
+            Integer iJugador iAsignacion
+            tWebNavigateData NavigateData
+
+            Get GetNavigateData of oSelectJugadorPosicion to NavigateData
+            Get NamedValueGet NavigateData.NamedValues "JugadorID" to iJugador
+            WebGet psCurrentRowId of oListaAsignadas to sFila
+
+            Move (Integer(sFila)) to iAsignacion
+
+            If ((iJugador > 0) and (iAsignacion > 0)) Begin
+                Clear jugadorposicion
+                Move iAsignacion to jugadorposicion.ID
+                Find EQ jugadorposicion by 1
+
+                If (Found) Begin
+                    If (jugadorposicion.JugadorID = iJugador) Begin
+                        Reread jugadorposicion
+
+                        If (jugadorposicion.JugadorID = iJugador) Begin
+                            Delete jugadorposicion
+                        End
+
+                        Unlock
+                    End
+                End
+
+                Send GridRefresh of oListaAsignadas
+            End
+        End_Procedure
+    End_Object
+
+    Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
+        Send GridRefresh of oListaAsignadas
+    End_Procedure
+
+End_Object
