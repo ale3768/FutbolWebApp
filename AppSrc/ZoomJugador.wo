@@ -9,10 +9,13 @@ Use cWebMenuItem.pkg
 Use cWebForm.pkg
 Use cWebButton.pkg
 Use SelectPosicion.wo
+Use SelectJugadorPosicion.wo
 Use cWebCombo.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
+Use cWebList.pkg
+Use cWebColumn.pkg
 Use cjugadorDataDictionary.dd
 
 Object oZoomJugador is a cWebView
@@ -32,7 +35,7 @@ Object oZoomJugador is a cWebView
     End_Object 
 
     Object ojugador_DD is a cjugadorDataDictionary
-        Set DDO_Server To oequipo_DD
+        Set DDO_Server to oequipo_DD
     End_Object 
 
     Set Main_DD To ojugador_DD
@@ -43,13 +46,14 @@ Object oZoomJugador is a cWebView
         Set piColumnCount to 12
         WebSetResponsive piColumnCount rmMobile to 4
 
-        Object ojugadorID is a cWebForm
-            Entry_Item jugador.ID
-            Set piColumnSpan to 2
-            Set piColumnIndex to 0
-            Set peLabelPosition to lpTop
-            Set psLabel to "ID"
-        End_Object 
+    Object ojugadorID is a cWebForm
+     Entry_Item jugador.ID
+    Set pbReadOnly to True
+    Set piColumnSpan to 2
+    Set piColumnIndex to 0
+    Set peLabelPosition to lpTop
+    Set psLabel to "ID"
+    End_Object
         
         
         Object oBotonEditar is a cWebButton
@@ -112,14 +116,61 @@ End_Object
         End_Object 
 
         Object oBotonPosiciones is a cWebButton
-            Set psCaption to "Ver posiciones"
-            WebRegisterPath ntNavigateForwardCustom oSelectPosicion
+            Set psCaption to "Editar Posiciones"
+            Set piColumnSpan to 4
+
+            WebRegisterPath ntNavigateForwardCustom oSelectJugadorPosicion
 
             Procedure OnClick
                 Send NavigatePath
             End_Procedure
+            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
+    Integer iJugador
+
+    Get Field_Current_Value of ojugador_DD Field jugador.ID to iJugador
+    Get NamedValueAdd NavigateData.NamedValues "JugadorID" iJugador to NavigateData.NamedValues
+End_Procedure
         End_Object
-    End_Object 
+            Object oListaPosicionesJugador is a cWebList
+        Set piColumnSpan to 12
+        Set pbDataAware to False
+        Set pbFillHeight to False
+        Set piHeight to 140
+
+        Object oColumnaPosicionJugador is a cWebColumn
+            Set psCaption to "Posiciones asignadas"
+            Set piWidth to 250
+        End_Object
+
+        Procedure OnManualLoadData tWebRow[] ByRef aTheRows String ByRef sCurrentRowID tWebGroupConfig[] ByRef aTheGroups tWebGroupHeader[] ByRef aTheGroupHeaders
+            Integer iJugador iFila
+
+            Get Field_Current_Value of ojugador_DD Field jugador.ID to iJugador
+            Move 0 to iFila
+
+            If (iJugador > 0) Begin
+                Clear jugadorposicion
+                Move iJugador to jugadorposicion.JugadorID
+                Find GE jugadorposicion by 2
+
+                While (Found and (jugadorposicion.JugadorID = iJugador))
+                    Relate jugadorposicion
+
+                    Move jugadorposicion.ID to aTheRows[iFila].sRowID
+                    Move posicion.Nombre to aTheRows[iFila].aCells[0].sValue
+
+                    Increment iFila
+                    Find GT jugadorposicion by 2
+                Loop
+            End
+        End_Procedure
+
+        Procedure OnLoad
+            Forward Send OnLoad
+            Send GridRefresh
+        End_Procedure
+    End_Object
+    End_Object
 
     Object oActionGroup is a cWebMenuGroup
 
@@ -219,7 +270,12 @@ End_Object
         Case End
 
         Send SetActionButtons
+        Send GridRefresh of oListaPosicionesJugador
 
     End_Procedure
+    Procedure OnShow
+    Forward Send OnShow
+    Send GridRefresh of oListaPosicionesJugador
+End_Procedure
 
 End_Object 
