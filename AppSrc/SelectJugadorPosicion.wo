@@ -4,6 +4,7 @@ Use cWebColumn.pkg
 Use cposicionDataDictionary.dd
 Use cjugadorposicionDataDictionary.dd
 Use cWebButton.pkg
+Use cWebDragDropHelper.pkg
 
 Object oSelectJugadorPosicion is a cWebView
     Set psCaption to "Editar posiciones del jugador"
@@ -150,6 +151,83 @@ Object oSelectJugadorPosicion is a cWebView
                 Send GridRefresh of oListaAsignadas
             End
         End_Procedure
+    End_Object
+
+    Object oDragDropPosiciones is a cWebDragDropHelper
+
+        // Ambas listas permiten arrastrar filas
+        Send RegisterDragSource oListaTodas C_WebDragListRow
+        Send RegisterDragSource oListaAsignadas C_WebDragListRow
+
+        // Ambas listas aceptan posiciones soltadas
+        Send RegisterDropTarget oListaTodas C_WebDropOnControl
+        Send RegisterDropTarget oListaAsignadas C_WebDropOnControl
+
+        Procedure OnDrop Handle hoDragSource Handle hoDropTarget WebDropPosition eDropPosition
+            tWebListDragData DragInfo
+            tWebNavigateData NavigateData
+            RowID riPosicion
+            Boolean bEncontrada
+            Integer iJugador iPosicion iAsignacion
+
+            Get GetNavigateData of oSelectJugadorPosicion to NavigateData
+            Get NamedValueGet NavigateData.NamedValues "JugadorID" to iJugador
+
+            If (iJugador <= 0) Procedure_Return
+
+            Get DragData of hoDragSource to DragInfo
+
+            // De todas las posiciones a las asignadas: AÑADIR
+            If ((hoDragSource = oListaTodas) and (hoDropTarget = oListaAsignadas)) Begin
+
+                Move (DeserializeRowId(DragInfo.data.sRowId)) to riPosicion
+                Move (FindByRowId(posicion.File_Number, riPosicion)) to bEncontrada
+
+                If (bEncontrada) Begin
+                    Move posicion.ID to iPosicion
+
+                    Clear jugadorposicion
+                    Move iJugador to jugadorposicion.JugadorID
+                    Move iPosicion to jugadorposicion.PosicionID
+                    Find EQ jugadorposicion by 2
+
+                    If (not(Found)) Begin
+                        Lock
+                        Clear jugadorposicion
+                        Move iJugador to jugadorposicion.JugadorID
+                        Move iPosicion to jugadorposicion.PosicionID
+                        SaveRecord jugadorposicion
+                        Unlock
+                    End
+                End
+            End
+
+            // De las asignadas a todas: ELIMINAR
+            If ((hoDragSource = oListaAsignadas) and (hoDropTarget = oListaTodas)) Begin
+
+                Move (Integer(DragInfo.data.sRowId)) to iAsignacion
+
+                If (iAsignacion > 0) Begin
+                    Clear jugadorposicion
+                    Move iAsignacion to jugadorposicion.ID
+                    Find EQ jugadorposicion by 1
+
+                    If (Found and (jugadorposicion.JugadorID = iJugador)) Begin
+                        Reread jugadorposicion
+
+                        If (jugadorposicion.JugadorID = iJugador) Begin
+                            Delete jugadorposicion
+                        End
+
+                        Unlock
+                    End
+                End
+            End
+
+            Send GridRefresh of oListaAsignadas
+
+        End_Procedure
+
     End_Object
 
     Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
