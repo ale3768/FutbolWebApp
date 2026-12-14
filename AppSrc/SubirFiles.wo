@@ -1,0 +1,191 @@
+Use cWebView.pkg
+Use cWebGroup.pkg
+Use cWebLabel.pkg
+Use cWebFileUploadButton.pkg
+Use cWebDragDropFileHelper.pkg
+
+Object oSubirFiles is a cWebView
+
+    Set psCaption to "Subir archivos PDF"
+    Set peWebViewStyle to wvsDrilldown
+    Set peViewType to vtSelect
+    Set piColumnCount to 12
+    Set piMaxWidth to 1024
+
+        Function EsPDF String sRuta Returns Boolean
+        String sCabecera
+        Boolean bExiste
+
+        File_Exist sRuta bExiste
+
+        If (not(bExiste)) Begin
+            Function_Return False
+        End
+
+        Direct_Input Channel 9 ("Binary:" + sRuta)
+        Read_Block Channel 9 sCabecera 5
+        Close_Input Channel 9
+
+        Function_Return (sCabecera = "%PDF-")
+    End_Function
+
+
+    // BOTON PARA SUBIR ARCHIVOS PDF
+
+    Object oBotonSubirPDF is a cWebFileUploadButton
+        Set psCaption to "Subir PDF a blanco"
+        Set piColumnSpan to 12
+        Set psAccept to ".pdf,application/pdf"
+        Set pbServerOnUploadFinished to True
+
+Procedure OnFileFinished String sFileName String sLocalPath
+    Boolean bEsPDF
+
+    Forward Send OnFileFinished sFileName sLocalPath
+
+    Get EsPDF of oSubirFiles sLocalPath to bEsPDF
+
+    If (not(bEsPDF)) Begin
+        EraseFile sLocalPath
+    End
+End_Procedure
+
+        Function OnFileUpload String sFileName BigInt iBytes String sMime Returns String
+
+            String sCarpeta
+
+            // Comprobar extension PDF
+            If (Lowercase(Right(sFileName, 4)) <> ".pdf") Begin
+                Function_Return ""
+            End
+
+            // Rechazar rutas en el nombre
+            If ((Pos("\", sFileName) > 0) or ;
+                (Pos("/", sFileName) > 0) or ;
+                (Pos(":", sFileName) > 0)) Begin
+                Function_Return ""
+            End
+
+            // Comprobar tipo MIME declarado
+If ((sMime <> "") and (Lowercase(sMime) <> "application/pdf")) Begin
+    Function_Return ""
+End
+
+            // Obtener carpeta de subidas
+            Get psDataPath of (phoWorkspace(ghoApplication)) to sCarpeta
+
+Function_Return (sCarpeta + "\Uploads\blanco\" + sFileName)
+
+        End_Function
+
+    End_Object
+
+
+    // CARPETA BLANCO
+
+    Object oGrupoBlanco is a cWebGroup
+        Set psCaption to "Carpeta blanco"
+        Set piColumnSpan to 6
+        Set piColumnCount to 12
+
+        Object oTextoBlanco is a cWebLabel
+            Set psCaption to "Arrastrar archivos PDF aqui"
+            Set piColumnSpan to 12
+        End_Object
+
+    End_Object
+
+
+    // CARPETA NEGRO
+
+    Object oGrupoNegro is a cWebGroup
+        Set psCaption to "Carpeta negro"
+        Set piColumnSpan to 6
+        Set piColumnCount to 12
+
+        Object oTextoNegro is a cWebLabel
+            Set psCaption to "Arrastrar archivos PDF aqui"
+            Set piColumnSpan to 12
+        End_Object
+
+    End_Object
+        // ARRASTRAR Y SOLTAR ARCHIVOS PDF
+
+    Object oDragDropPDF is a cWebDragDropFileHelper
+
+        Set psAccept to ".pdf,application/pdf"
+        Set pbMultiFile to True
+        Set pbServerOnUploadFinished to True
+
+Procedure OnFileFinished String sFileName String sLocalPath
+    Boolean bEsPDF
+
+    Forward Send OnFileFinished sFileName sLocalPath
+
+    Get EsPDF of oSubirFiles sLocalPath to bEsPDF
+
+    If (not(bEsPDF)) Begin
+        EraseFile sLocalPath
+    End
+End_Procedure
+
+        // Registrar las dos zonas donde podemos soltar archivos
+        Send RegisterDropTarget oGrupoBlanco C_WebDropOnControl
+        Send RegisterDropTarget oGrupoNegro C_WebDropOnControl
+
+        Function OnFileDrop String sFileName BigInt iBytes String sMime Handle hoDropTarget WebDropPosition eDropPosition Returns String
+
+            String sCarpeta sDestino
+            Boolean bExiste
+
+            // Aceptar solamente archivos con extension PDF
+            If (Lowercase(Right(sFileName, 4)) <> ".pdf") Begin
+                Function_Return ""
+            End
+
+            // Comprobar el tipo MIME declarado
+            If ((sMime <> "") and (Lowercase(sMime) <> "application/pdf")) Begin
+                Function_Return ""
+            End
+
+            // Impedir rutas en el nombre del archivo
+            If ((Pos("\", sFileName) > 0) or ;
+                (Pos("/", sFileName) > 0) or ;
+                (Pos(":", sFileName) > 0) or ;
+                (Pos("..", sFileName) > 0)) Begin
+                Function_Return ""
+            End
+
+            // Obtener ruta Data del proyecto
+            Get psDataPath of (phoWorkspace(ghoApplication)) to sCarpeta
+
+            // Si soltamos en blanco
+            If (hoDropTarget = oGrupoBlanco) Begin
+
+                Move (sCarpeta + "\Uploads\blanco\" + sFileName) to sDestino
+
+            End
+            // Si soltamos en negro
+            Else If (hoDropTarget = oGrupoNegro) Begin
+
+                Move (sCarpeta + "\Uploads\negro\" + sFileName) to sDestino
+
+            End
+            Else Begin
+                Function_Return ""
+            End
+
+            // Evitar sobrescribir archivos existentes
+            File_Exist sDestino bExiste
+
+            If (bExiste) Begin
+                Function_Return ""
+            End
+
+            Function_Return sDestino
+
+        End_Function
+
+    End_Object
+
+End_Object

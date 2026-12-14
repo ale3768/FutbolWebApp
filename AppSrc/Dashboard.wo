@@ -137,7 +137,22 @@ Object oDashboard is a cWebView
                 End_Procedure
                 
             End_Object
-        End_Object
+
+        Object oTilePDF is a cWebHtmlBox
+    Set pbServerOnClick to True
+    Set piColumnSpan to 6
+    Set psCSSClass to "Tile LightAlternate"
+
+    Set psHtml to '<div class="WebCon_Sizer" data-ServerOnClick="openview"><div class="Tile_Title">Subir PDF</div></div>'
+
+    WebRegisterPath ntNavigateForwardCustom oSubirFiles
+
+    Procedure OnClick String sId String sParam
+        Send NavigatePath
+    End_Procedure
+End_Object
+
+End_Object
     
     End_Object
     

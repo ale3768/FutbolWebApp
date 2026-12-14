@@ -9,10 +9,12 @@ Use cWebMenuItem.pkg
 Use cWebColumnButton.pkg
 Use cWebColumn.pkg
 Use ZoomJugador.wo
+Use cWebCombo.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
 Use cjugadorDataDictionary.dd
+Open CodeMast
 
 Object oSelectJugador is a cWebView
     Set psCaption to "Lista jugadores"
@@ -22,19 +24,159 @@ Object oSelectJugador is a cWebView
     Set pbShowCaption to False
     Set piMaxWidth to 1024
 
-    Object oliga_DD is a cligaDataDictionary
-    End_Object 
+        Object oliga_DD is a cligaDataDictionary
+
+        Procedure OnConstrain
+            String sLiga
+            Integer iLiga
+
+            Forward Send OnConstrain
+
+            WebGet psValue of oFiltroLiga to sLiga
+
+            If (sLiga <> "") Begin
+                Move (Integer(sLiga)) to iLiga
+                Constrain liga.ID eq iLiga
+            End
+        End_Procedure
+
+    End_Object
 
     Object oequipo_DD is a cequipoDataDictionary
-        Set DDO_Server To oliga_DD
-    End_Object 
+        Set DDO_Server to oliga_DD
+
+        Procedure OnConstrain
+            String sEquipo
+            Integer iEquipo
+
+            Forward Send OnConstrain
+
+            WebGet psValue of oFiltroEquipo to sEquipo
+
+            If (sEquipo <> "") Begin
+                Move (Integer(sEquipo)) to iEquipo
+                Constrain equipo.ID eq iEquipo
+            End
+        End_Procedure
+
+    End_Object
 
     Object ojugador_DD is a cjugadorDataDictionary
-        Set DDO_Server To oequipo_DD
-    End_Object 
+        Set DDO_Server to oequipo_DD
+
+        Procedure OnConstrain
+            String sNacionalidad
+
+            Forward Send OnConstrain
+
+            WebGet psValue of oFiltroNacionalidad to sNacionalidad
+
+            If (sNacionalidad <> "") Begin
+                Constrain jugador.Nacionalidad eq sNacionalidad
+            End
+        End_Procedure
+
+    End_Object
 
     Set Main_DD To ojugador_DD
     Set Server  To ojugador_DD
+
+        // FILTRO POR NACIONALIDAD
+
+    Object oFiltroNacionalidad is a cWebCombo
+        Set psLabel to "Nacionalidad"
+        Set piColumnSpan to 4
+        Set pbServerOnChange to True
+
+        Procedure OnFill
+            Forward Send OnFill
+
+            Send AddComboItem "" "Todas"
+
+            Clear CodeMast
+            Find GT CodeMast by 1
+
+            While (Found)
+                If (CodeMast.Type = "NACIONAL") Begin
+                    Send AddComboItem CodeMast.Code CodeMast.Description
+                End
+
+                Find GT CodeMast by 1
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Forward Send OnChange sNewValue sOldValue
+
+            Send Rebuild_Constraints of ojugador_DD
+            Send MoveToFirstRow of oList
+        End_Procedure
+
+    End_Object
+
+
+    // FILTRO POR EQUIPO
+
+    Object oFiltroEquipo is a cWebCombo
+        Set psLabel to "Equipo"
+        Set piColumnSpan to 4
+        Set pbServerOnChange to True
+
+        Procedure OnFill
+            Forward Send OnFill
+
+            Send AddComboItem "" "Todos"
+
+            Clear equipo
+            Find GT equipo by 1
+
+            While (Found)
+                Send AddComboItem (String(equipo.ID)) equipo.Nombre
+
+                Find GT equipo by 1
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Forward Send OnChange sNewValue sOldValue
+
+            Send Rebuild_Constraints of ojugador_DD
+            Send MoveToFirstRow of oList
+        End_Procedure
+
+    End_Object
+
+
+    // FILTRO POR LIGA
+
+    Object oFiltroLiga is a cWebCombo
+        Set psLabel to "Liga"
+        Set piColumnSpan to 4
+        Set pbServerOnChange to True
+
+        Procedure OnFill
+            Forward Send OnFill
+
+            Send AddComboItem "" "Todas"
+
+            Clear liga
+            Find GT liga by 1
+
+            While (Found)
+                Send AddComboItem (String(liga.ID)) liga.Nombre
+
+                Find GT liga by 1
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Forward Send OnChange sNewValue sOldValue
+
+            Send Rebuild_Constraints of ojugador_DD
+            Send MoveToFirstRow of oList
+        End_Procedure
+
+    End_Object
 
 
     Object oList is a cWebList
