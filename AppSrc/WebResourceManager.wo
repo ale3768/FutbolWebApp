@@ -1,4 +1,18 @@
 Use cWebResourceManager.pkg
 
 Object oWebResourceManager is a cWebResourceManager
+
+    Procedure End_Construct_Object
+        String sCarpeta
+
+        Forward Send End_Construct_Object
+
+        // Obtener la ruta Data de nuestro proyecto
+        Get psDataPath of (phoWorkspace(ghoApplication)) to sCarpeta
+
+        // Autorizar la subida de archivos
+        Send RegisterUploadFolder (sCarpeta + "\Uploads")
+
+    End_Procedure
+
 End_Object

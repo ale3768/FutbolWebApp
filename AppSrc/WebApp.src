@@ -181,6 +181,7 @@ Object oWebApp is a cWebApp
     Use WebResourceManager.wo
     
     Use Dashboard.wo
+    Use SubirFiles.wo
     Use ZoomEntrenador.wo
     Use SelectEntrenador.wo
     Use SelectJugadorPosicion.wo
